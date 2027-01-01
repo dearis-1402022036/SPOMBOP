@@ -7,6 +7,7 @@ use App\Models\Pelanggan;
 use App\Models\TransaksiCuci;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class AdminController extends Controller
 {
@@ -97,20 +98,34 @@ class AdminController extends Controller
 
         $transaksi = TransaksiCuci::with('pelanggan')->findOrFail($id);
         $statusSebelumnya = strtolower(trim($transaksi->status_pengerjaan));
-        $transaksi->status_pengerjaan = $request->status_pengerjaan;
-        $transaksi->save();
+        $statusBaru = $request->status_pengerjaan;
 
-        if ($statusSebelumnya !== 'selesai' && $request->status_pengerjaan === 'selesai') {
-            if (!$transaksi->klaim_voucher && $transaksi->pelanggan) {
-                $transaksi->pelanggan->increment('jumlah_voucher');
-            }
-        } elseif ($statusSebelumnya === 'selesai' && $request->status_pengerjaan !== 'selesai') {
-            if (!$transaksi->klaim_voucher && $transaksi->pelanggan && $transaksi->pelanggan->jumlah_voucher > 0) {
-                $transaksi->pelanggan->decrement('jumlah_voucher');
-            }
-        }
+        DB::transaction(function () use ($transaksi, $statusSebelumnya, $statusBaru) {
+            $transaksi->status_pengerjaan = $statusBaru;
 
-        $this->sinkronisasiNoAntrean();
+            if ($statusSebelumnya !== 'selesai' && $statusBaru === 'selesai') {
+                if (!$transaksi->klaim_voucher && $transaksi->pelanggan) {
+                    $transaksi->pelanggan->increment('jumlah_voucher');
+                    $transaksi->pelanggan->refresh();
+
+                    $transaksi->voucher_perubahan = 1;
+                    $transaksi->sisa_voucher = $transaksi->pelanggan->jumlah_voucher;
+                }
+            } elseif ($statusSebelumnya === 'selesai' && $statusBaru !== 'selesai') {
+                if (!$transaksi->klaim_voucher && $transaksi->pelanggan) {
+                    if ($transaksi->pelanggan->jumlah_voucher > 0) {
+                        $transaksi->pelanggan->decrement('jumlah_voucher');
+                        $transaksi->pelanggan->refresh();
+                    }
+
+                    $transaksi->voucher_perubahan = 0;
+                    $transaksi->sisa_voucher = $transaksi->pelanggan->jumlah_voucher;
+                }
+            }
+
+            $transaksi->save();
+            $this->sinkronisasiNoAntrean();
+        });
 
         return back()->with('success', 'Status antrean berhasil diperbarui.');
     }
@@ -120,9 +135,88 @@ class AdminController extends Controller
         if ($redirect = $this->cekAdmin()) return $redirect;
 
         $transaksis = TransaksiCuci::with(['pelanggan', 'paket'])
-            ->latest()
+            ->orderByDesc('created_at')
+            ->orderByDesc('id_transaksi')
             ->get();
 
         return view('admin.transaksi', compact('transaksis'));
+    }
+
+    public function paket()
+    {
+        if ($redirect = $this->cekAdmin()) return $redirect;
+
+        $pakets = PaketLayanan::withCount('transaksi')
+            ->orderBy('id_paket', 'asc')
+            ->get();
+
+        return view('admin.paket', compact('pakets'));
+    }
+
+    public function storePaket(Request $request)
+    {
+        if ($redirect = $this->cekAdmin()) return $redirect;
+
+        $validated = $request->validate([
+            'nama_paket' => ['required', 'string', 'max:100', 'unique:paket_layanan,nama_paket'],
+            'harga_motor' => ['required', 'integer', 'min:0'],
+            'harga_mobil' => ['required', 'integer', 'min:0'],
+        ], [
+            'nama_paket.required' => 'Nama paket wajib diisi.',
+            'nama_paket.unique' => 'Nama paket sudah ada.',
+            'harga_motor.required' => 'Harga motor wajib diisi.',
+            'harga_motor.integer' => 'Harga motor harus berupa angka bulat.',
+            'harga_motor.min' => 'Harga motor tidak boleh negatif.',
+            'harga_mobil.required' => 'Harga mobil wajib diisi.',
+            'harga_mobil.integer' => 'Harga mobil harus berupa angka bulat.',
+            'harga_mobil.min' => 'Harga mobil tidak boleh negatif.',
+        ]);
+
+        PaketLayanan::create($validated);
+
+        return back()->with('success', 'Paket layanan berhasil ditambahkan.');
+    }
+
+    public function updatePaket(Request $request, $id)
+    {
+        if ($redirect = $this->cekAdmin()) return $redirect;
+
+        $paket = PaketLayanan::findOrFail($id);
+
+        $validated = $request->validate([
+            'nama_paket' => ['required', 'string', 'max:100', 'unique:paket_layanan,nama_paket,' . $paket->id_paket . ',id_paket'],
+            'harga_motor' => ['required', 'integer', 'min:0'],
+            'harga_mobil' => ['required', 'integer', 'min:0'],
+        ], [
+            'nama_paket.required' => 'Nama paket wajib diisi.',
+            'nama_paket.unique' => 'Nama paket sudah digunakan paket lain.',
+            'harga_motor.required' => 'Harga motor wajib diisi.',
+            'harga_motor.integer' => 'Harga motor harus berupa angka bulat.',
+            'harga_motor.min' => 'Harga motor tidak boleh negatif.',
+            'harga_mobil.required' => 'Harga mobil wajib diisi.',
+            'harga_mobil.integer' => 'Harga mobil harus berupa angka bulat.',
+            'harga_mobil.min' => 'Harga mobil tidak boleh negatif.',
+        ]);
+
+        $paket->update($validated);
+
+        return back()->with('success', 'Paket layanan berhasil diperbarui.');
+    }
+
+    public function destroyPaket($id)
+    {
+        if ($redirect = $this->cekAdmin()) return $redirect;
+
+        $paket = PaketLayanan::findOrFail($id);
+
+        if (TransaksiCuci::where('id_paket', $paket->id_paket)->exists()) {
+            return back()->withErrors([
+                'paket' => "Paket \"{$paket->nama_paket}\" tidak bisa dihapus karena sudah dipakai pada data transaksi.",
+            ]);
+        }
+
+        $paket->delete();
+
+        return back()->with('success', 'Paket layanan berhasil dihapus.');
     }
 }

@@ -37,6 +37,11 @@ Route::middleware('auth')->group(function () {
     Route::post('/admin/antrean/{id}/status', [AdminController::class, 'updateStatus'])->name('admin.antrean.status');
     Route::get('/admin/transaksi', [AdminController::class, 'transaksi'])->name('admin.transaksi');
 
+    Route::get('/admin/paket', [AdminController::class, 'paket'])->name('admin.paket');
+    Route::post('/admin/paket', [AdminController::class, 'storePaket'])->name('admin.paket.store');
+    Route::put('/admin/paket/{id}', [AdminController::class, 'updatePaket'])->name('admin.paket.update');
+    Route::delete('/admin/paket/{id}', [AdminController::class, 'destroyPaket'])->name('admin.paket.destroy');
+
     Route::get('/lengkapi-data', [UserController::class, 'showLengkapiData'])->name('lengkapi-data');
     Route::post('/lengkapi-data', [UserController::class, 'storeLengkapiData'])->name('lengkapi-data.store');
     Route::get('/user/dashboard', [UserController::class, 'dashboard'])->name('user.dashboard');

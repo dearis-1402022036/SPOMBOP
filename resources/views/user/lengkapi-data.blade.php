@@ -5,9 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Lengkapi Data Kendaraan - Kinclong.id</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('css/kinclong.css') }}">
 </head>
-<body class="bg-light d-flex align-items-center justify-content-center vh-100">
-    <div class="card shadow-sm p-4" style="width: 100%; max-width: 460px;">
+<body class="theme-kinclong d-flex align-items-center justify-content-center min-vh-100 py-4">
+    <div class="card border-0 p-4 rounded-4" style="width: 100%; max-width: 460px;">
         <h4 class="text-center text-primary fw-bold mb-1">Selamat Datang, {{ auth()->user()->name }}!</h4>
         <p class="text-center text-muted mb-4">Lengkapi data kendaraan Anda sebelum masuk ke dashboard.</p>
 
@@ -24,20 +25,51 @@
         <form action="{{ route('lengkapi-data.store') }}" method="POST">
             @csrf
             <div class="mb-3">
-                <label class="form-label">Jenis Kendaraan</label>
-                <select name="jenis_kendaraan" class="form-select" required>
+                <label for="jenis_kendaraan" class="form-label">Jenis Kendaraan</label>
+                <select id="jenis_kendaraan" name="jenis_kendaraan" class="form-select" required>
                     <option value="">-- Pilih Jenis Kendaraan --</option>
                     <option value="motor" {{ old('jenis_kendaraan') == 'motor' ? 'selected' : '' }}>Motor</option>
                     <option value="mobil" {{ old('jenis_kendaraan') == 'mobil' ? 'selected' : '' }}>Mobil</option>
                 </select>
             </div>
             <div class="mb-3">
-                <label class="form-label">Nomor HP / WhatsApp</label>
-                <input type="text" name="no_hp" class="form-control" placeholder="Contoh: 081234567890" value="{{ old('no_hp') }}" required>
+                <label for="tipe_kendaraan" class="form-label">Tipe Kendaraan</label>
+                <input
+                    type="text"
+                    id="tipe_kendaraan"
+                    name="tipe_kendaraan"
+                    class="form-control"
+                    maxlength="100"
+                    placeholder="Contoh: Toyota Avanza / Honda Vario 125"
+                    value="{{ old('tipe_kendaraan') }}"
+                    required
+                >
             </div>
             <div class="mb-3">
-                <label class="form-label">Nomor Plat Kendaraan</label>
-                <input type="text" name="no_plat" class="form-control text-uppercase" placeholder="Contoh: B 1234 ABC" value="{{ old('no_plat') }}" required>
+                <label for="no_hp" class="form-label">Nomor HP / WhatsApp</label>
+                <input
+                    type="text"
+                    id="no_hp"
+                    name="no_hp"
+                    class="form-control"
+                    maxlength="20"
+                    placeholder="Contoh: 081234567890"
+                    value="{{ old('no_hp') }}"
+                    required
+                >
+            </div>
+            <div class="mb-3">
+                <label for="no_plat" class="form-label">Nomor Plat Kendaraan</label>
+                <input
+                    type="text"
+                    id="no_plat"
+                    name="no_plat"
+                    class="form-control text-uppercase"
+                    maxlength="20"
+                    placeholder="Contoh: B 1234 ABC"
+                    value="{{ old('no_plat') }}"
+                    required
+                >
             </div>
             <button type="submit" class="btn btn-primary w-100">Simpan & Masuk Dashboard</button>
         </form>

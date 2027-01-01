@@ -16,6 +16,7 @@
                         <th>No</th>
                         <th>Nama Pelanggan</th>
                         <th>Jenis Kendaraan</th>
+                        <th>Tipe Kendaraan</th>
                         <th>No. Plat</th>
                         <th>No. HP</th>
                         <th>Jumlah Transaksi</th>
@@ -28,16 +29,19 @@
                             <td>{{ $loop->iteration }}</td>
                             <td class="fw-semibold">{{ $p->nama_pelanggan }}</td>
                             <td>
-                                <span class="badge bg-info text-dark">{{ ucfirst($p->jenis_kendaraan) }}</span>
+                                <span class="badge {{ strtolower($p->jenis_kendaraan) === 'motor' ? 'badge-motor' : 'badge-mobil' }}">
+                                    {{ ucfirst($p->jenis_kendaraan ?: '-') }}
+                                </span>
                             </td>
-                            <td class="fw-semibold">{{ $p->no_plat }}</td>
-                            <td>{{ $p->no_hp }}</td>
+                            <td>{{ $p->tipe_kendaraan ?: '-' }}</td>
+                            <td class="fw-semibold text-nowrap">{{ $p->no_plat }}</td>
+                            <td class="text-nowrap">{{ $p->no_hp }}</td>
                             <td>{{ $p->transaksi_count }}x</td>
-                            <td>{{ $p->jumlah_voucher }} / 5</td>
+                            <td class="text-nowrap">{{ $p->jumlah_voucher }} / 5</td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="text-center text-muted py-4">Belum ada pelanggan yang mendaftar.</td>
+                            <td colspan="8" class="text-center text-muted py-4">Belum ada pelanggan yang mendaftar.</td>
                         </tr>
                     @endforelse
                 </tbody>

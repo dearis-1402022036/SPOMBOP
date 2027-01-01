@@ -14,6 +14,7 @@ class Pelanggan extends Model
         'no_hp',
         'no_plat',
         'jenis_kendaraan',
+        'tipe_kendaraan',
         'jumlah_voucher',
     ];
     public function user()
