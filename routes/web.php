@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Admin\PendapatanController;
 
 Route::get('/', function () {
     if (Auth::check()) {
@@ -36,6 +37,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/admin/antrean', [AdminController::class, 'antrean'])->name('admin.antrean');
     Route::post('/admin/antrean/{id}/status', [AdminController::class, 'updateStatus'])->name('admin.antrean.status');
     Route::get('/admin/transaksi', [AdminController::class, 'transaksi'])->name('admin.transaksi');
+    Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () {
+        Route::get('/pendapatan', [PendapatanController::class, 'index'])->name('pendapatan');
+    });
 
     Route::get('/admin/paket', [AdminController::class, 'paket'])->name('admin.paket');
     Route::post('/admin/paket', [AdminController::class, 'storePaket'])->name('admin.paket.store');

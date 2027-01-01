@@ -54,11 +54,18 @@ class AdminController extends Controller
         $totalTransaksi = TransaksiCuci::count();
         $totalAntrean = TransaksiCuci::whereIn('status_pengerjaan', ['dicuci', 'menunggu'])->count();
 
+        $pendapatanBulanIni = TransaksiCuci::where('status_pengerjaan', 'selesai')
+            ->whereYear('created_at', now()->year)
+            ->whereMonth('created_at', now()->month)
+            ->get()
+            ->sum(fn ($item) => $item->klaim_voucher ? 0 : (int) $item->total_bayar);
+
         return view('admin.dashboard', compact(
             'totalPelanggan',
             'totalPaket',
             'totalTransaksi',
-            'totalAntrean'
+            'totalAntrean',
+            'pendapatanBulanIni'
         ));
     }
 
