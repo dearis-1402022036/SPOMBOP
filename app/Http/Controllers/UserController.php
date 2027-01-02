@@ -107,6 +107,142 @@ class UserController extends Controller
         ));
     }
 
+    public function layanan()
+    {
+        $user = Auth::user();
+
+        if ($user->role !== 'user') {
+            return redirect()->route('admin.dashboard');
+        }
+
+        $pelanggan = $user->pelanggan;
+
+        if (!$pelanggan) {
+            return redirect()->route('lengkapi-data');
+        }
+
+        $jenisKendaraan = strtolower($pelanggan->jenis_kendaraan);
+        $pakets = PaketLayanan::all();
+
+        $transaksiAktif = $pelanggan->transaksi()
+            ->with('paket')
+            ->whereIn('status_pengerjaan', ['dicuci', 'menunggu'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id_transaksi')
+            ->first();
+
+        $jumlahAntreanMobil = TransaksiCuci::whereIn('status_pengerjaan', ['dicuci', 'menunggu'])
+            ->whereHas('pelanggan', function ($q) {
+                $q->where('jenis_kendaraan', 'mobil');
+            })
+            ->count();
+
+        $jumlahAntreanMotor = TransaksiCuci::whereIn('status_pengerjaan', ['dicuci', 'menunggu'])
+            ->whereHas('pelanggan', function ($q) {
+                $q->where('jenis_kendaraan', 'motor');
+            })
+            ->count();
+
+        $jumlahAntreanAktif = $jenisKendaraan === 'mobil'
+            ? $jumlahAntreanMobil
+            : $jumlahAntreanMotor;
+
+        return view('user.layanan', compact(
+            'pelanggan',
+            'pakets',
+            'transaksiAktif',
+            'jumlahAntreanAktif',
+            'jumlahAntreanMobil',
+            'jumlahAntreanMotor'
+        ));
+    }
+
+    public function editKendaraan()
+    {
+        $user = Auth::user();
+
+        if ($user->role !== 'user') {
+            return redirect()->route('admin.dashboard');
+        }
+
+        $pelanggan = $user->pelanggan;
+
+        if (!$pelanggan) {
+            return redirect()->route('lengkapi-data');
+        }
+
+        $transaksiAktif = $pelanggan->transaksi()
+            ->with('paket')
+            ->whereIn('status_pengerjaan', ['dicuci', 'menunggu'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id_transaksi')
+            ->first();
+
+        return view('user.data-kendaraan', compact(
+            'pelanggan',
+            'transaksiAktif'
+        ));
+    }
+
+    public function updateKendaraan(Request $request)
+    {
+        $user = Auth::user();
+
+        if ($user->role !== 'user') {
+            return redirect()->route('admin.dashboard');
+        }
+
+        $pelanggan = $user->pelanggan;
+
+        if (!$pelanggan) {
+            return redirect()->route('lengkapi-data');
+        }
+
+        $validated = $request->validate([
+            'no_hp' => ['required', 'string', 'max:20'],
+            'no_plat' => ['required', 'string', 'max:20'],
+            'tipe_kendaraan' => ['required', 'string', 'max:100'],
+        ], [
+            'no_hp.required' => 'Nomor HP wajib diisi.',
+            'no_hp.max' => 'Nomor HP maksimal 20 karakter.',
+            'no_plat.required' => 'Nomor plat kendaraan wajib diisi.',
+            'no_plat.max' => 'Nomor plat kendaraan maksimal 20 karakter.',
+            'tipe_kendaraan.required' => 'Tipe kendaraan wajib diisi.',
+            'tipe_kendaraan.max' => 'Tipe kendaraan maksimal 100 karakter.',
+        ]);
+
+        $berhasil = DB::transaction(function () use ($pelanggan, $validated) {
+            $pelangganLocked = Pelanggan::where('id_pelanggan', $pelanggan->id_pelanggan)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $masihAktif = $pelangganLocked->transaksi()
+                ->whereIn('status_pengerjaan', ['dicuci', 'menunggu'])
+                ->exists();
+
+            if ($masihAktif) {
+                return false;
+            }
+
+            // jenis_kendaraan sengaja tidak ikut di-update agar tetap terkunci sesuai pendaftaran awal
+            $pelangganLocked->update([
+                'no_hp' => trim($validated['no_hp']),
+                'no_plat' => strtoupper(trim($validated['no_plat'])),
+                'tipe_kendaraan' => trim($validated['tipe_kendaraan']),
+            ]);
+
+            return true;
+        });
+
+        if (!$berhasil) {
+            return redirect()->route('user.kendaraan.edit')->withErrors([
+                'kendaraan' => 'Tidak dapat mengubah data kendaraan selama masih ada antrean atau proses pencucian yang aktif. Tunggu hingga status selesai terlebih dahulu.',
+            ]);
+        }
+
+        return redirect()->route('user.kendaraan.edit')->with('success', 'Data kendaraan berhasil diperbarui!');
+    }
+
     public function storeBooking(Request $request)
     {
         $user = Auth::user();

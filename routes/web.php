@@ -49,5 +49,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/lengkapi-data', [UserController::class, 'showLengkapiData'])->name('lengkapi-data');
     Route::post('/lengkapi-data', [UserController::class, 'storeLengkapiData'])->name('lengkapi-data.store');
     Route::get('/user/dashboard', [UserController::class, 'dashboard'])->name('user.dashboard');
+    Route::get('/user/layanan', [UserController::class, 'layanan'])->name('user.layanan');
+    Route::get('/user/data-kendaraan', [UserController::class, 'editKendaraan'])->name('user.kendaraan.edit');
+    Route::put('/user/data-kendaraan', [UserController::class, 'updateKendaraan'])->name('user.kendaraan.update');
     Route::post('/user/booking', [UserController::class, 'storeBooking'])->name('user.booking.store');
 });
